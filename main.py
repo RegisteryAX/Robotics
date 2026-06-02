@@ -5,13 +5,13 @@ from martypy import Marty
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget,
     QVBoxLayout, QHBoxLayout,
-    QPushButton, QLabel, QLineEdit, QTextEdit
+    QPushButton, QLabel, QLineEdit, QTextEdit,
+    QStatusBar, QGroupBox
 )
 from PyQt5.QtCore import Qt
 
-#staamalna el threading lkol component to run better
 
-#variable de con
+
 marty = None
 
 
@@ -29,27 +29,34 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Marty Controller")
-        self.setFixedSize(400, 500)
+        self.setFixedSize(420, 680)
 
-        # Main
+       
+        self.status_bar = QStatusBar()
+        self.setStatusBar(self.status_bar)
+        self.status_bar.showMessage("Not connected")
+
+      
         central = QWidget()
         self.setCentralWidget(central)
         layout = QVBoxLayout(central)
         layout.setSpacing(10)
         layout.setContentsMargins(20, 20, 20, 20)
 
-        #Connection
+      
         layout.addWidget(QLabel("Robot IP Address:"))
 
         self.ip_input = QLineEdit("192.168.0.53")
         layout.addWidget(self.ip_input)
+
         self.connect_btn = QPushButton("Connect")
         self.connect_btn.clicked.connect(self.connect)
         layout.addWidget(self.connect_btn)
+
         self.status_label = QLabel("Status: not connected")
         layout.addWidget(self.status_label)
 
-        #Movement
+       
         layout.addWidget(QLabel("Movement:"))
 
         walk_row = QHBoxLayout()
@@ -71,77 +78,30 @@ class MainWindow(QMainWindow):
         layout.addLayout(kick_row)
 
         self.stop_btn = QPushButton("STOP")
-        layout.addWidget(self.stop_btn)
         self.stop_btn.clicked.connect(self.stop)
+        layout.addWidget(self.stop_btn)
 
-        #Log
+      
+        layout.addWidget(QLabel("Sensors:"))
+
+        sensor_row = QHBoxLayout()
+        self.battery_btn = QPushButton("Read Battery")
+        self.battery_btn.clicked.connect(self.read_battery)
+        self.accel_btn = QPushButton("Read Accelerometer")
+        self.accel_btn.clicked.connect(self.read_accelerometer)
+        sensor_row.addWidget(self.battery_btn)
+        sensor_row.addWidget(self.accel_btn)
+        layout.addLayout(sensor_row)
+
+  
+        self.battery_label = QLabel("Battery: --")
+        self.accel_label = QLabel("Accelerometer (x, y, z): --")
+        layout.addWidget(self.battery_label)
+        layout.addWidget(self.accel_label)
+
+    
         layout.addWidget(QLabel("Log:"))
         self.log = QTextEdit()
         self.log.setReadOnly(True)
-        self.log.setFixedHeight(100)
+        self.log.setFixedHeight(110)
         layout.addWidget(self.log)
-
-    def log_message(self, msg):
-        self.log.append(msg)
-
-    #Connect
-    def connect(self):
-        ip = self.ip_input.text()
-        self.log_message("Connecting to"+ip)
-        success = connect_to_marty(ip)
-        if success:
-            self.status_label.setText(" connected")
-            self.log_message("Connected!")
-        else:
-            self.status_label.setText("failed")
-
-    # Movement
-    def walk(self):
-        def do_walk():
-            if marty is None:
-                self.log_message("Not connected!")
-                return
-            marty.walk(num_steps=4, step_length=25, move_time=1500)
-            self.log_message("Walking...")
-        threading.Thread(target=do_walk, daemon=True).start()
-
-    def dance(self):
-        def do_dance():
-            if marty is None:
-                self.log_message("Not connected!")
-                return
-            marty.dance()
-            self.log_message("Dancing!")
-        threading.Thread(target=do_dance, daemon=True).start()
-
-    def kick_left(self):
-        def do_kick():
-            if marty is None:
-                self.log_message("Not connected!")
-                return
-            marty.kick("left", move_time=1500)
-            self.log_message("Kicked left")
-        threading.Thread(target=do_kick, daemon=True).start()
-
-    def kick_right(self):
-        def do_kick():
-            if marty is None:
-                self.log_message("Not connected!")
-                return
-            marty.kick("right", move_time=1500)
-            self.log_message("Kicked right")
-        threading.Thread(target=do_kick, daemon=True).start()
-
-    def stop(self):
-        if marty is None:
-            self.log_message("Not connected!")
-            return
-        marty.stop()
-        self.log_message("Stopped")
-
-
-# Run the app
-app = QApplication(sys.argv)
-window = MainWindow()
-window.show()
-sys.exit(app.exec_())
