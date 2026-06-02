@@ -11,7 +11,7 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt
 
 
-# Global marty instance - will be set when we connect
+# Global marty instance
 marty = None
 
 
@@ -31,20 +31,18 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Marty Controller")
         self.setFixedSize(420, 680)
 
-        # Nadir: added a status bar at the bottom so we always know
-        # what the robot is doing without having to read the log
+        
         self.status_bar = QStatusBar()
         self.setStatusBar(self.status_bar)
         self.status_bar.showMessage("Not connected")
 
-        # Main widget and layout
         central = QWidget()
         self.setCentralWidget(central)
         layout = QVBoxLayout(central)
         layout.setSpacing(10)
         layout.setContentsMargins(20, 20, 20, 20)
 
-        # --- Connection section ---
+        #Connection section
         layout.addWidget(QLabel("Robot IP Address:"))
 
         self.ip_input = QLineEdit("192.168.0.53")
@@ -78,7 +76,7 @@ class MainWindow(QMainWindow):
         kick_row.addWidget(self.kick_right_btn)
         layout.addLayout(kick_row)
 
-        # A wave bouton
+        #wave bouton
         layout.addWidget(QLabel("Wave:"))
         wave_row = QHBoxLayout()
         self.wave_left_btn = QPushButton("Wave Left")
@@ -94,8 +92,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.stop_btn)
 
         
-        # We wanted to try reading data from the robot, so we added
-        # buttons to read the battery level and the accelerometer
+        #buttons
         layout.addWidget(QLabel("Sensors:"))
 
         sensor_row = QHBoxLayout()
