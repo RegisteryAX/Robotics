@@ -1,0 +1,243 @@
+
+
+import threading
+
+from PyQt5.QtWidgets import (
+    QApplication, QMainWindow, QWidget,
+    QVBoxLayout, QHBoxLayout, QGridLayout,
+    QPushButton, QLabel, QLineEdit, QTextEdit,
+    QFileDialog, QGroupBox, QFrame
+)
+from PyQt5.QtCore import Qt, pyqtSignal, QObject
+
+from robot_controller import RobotController
+
+
+
+# signaux pour les threads.
+class Signals(QObject):
+    log     = pyqtSignal(str)
+    status  = pyqtSignal(str)
+    battery = pyqtSignal(str)
+    color   = pyqtSignal(str)
+    score   = pyqtSignal(str)
+
+
+#Styles un peu comme css (merci mr meunier !)
+STYLE = """
+QMainWindow, QWidget {
+    background-color: #15151c;
+    color: #e6e6ea;
+    font-family: 'Segoe UI', 'Helvetica Neue', sans-serif;
+    font-size: 13px;
+}
+QGroupBox {
+    border: 1px solid #2c2c38;
+    border-radius: 8px;
+    margin-top: 14px;
+    padding: 14px 12px 12px 12px;
+    font-weight: 600;
+    color: #9a9ab0;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 12px;
+    padding: 0 6px;
+}
+QLineEdit {
+    background: #1e1e28;
+    border: 1px solid #32324200;
+    border: 1px solid #303040;
+    border-radius: 6px;
+    padding: 7px 10px;
+    color: #e6e6ea;
+}
+QLineEdit:focus { border: 1px solid #6c7cff; }
+QPushButton {
+    background: #25252f;
+    border: 1px solid #34344a;
+    border-radius: 6px;
+    padding: 8px 14px;
+    color: #e6e6ea;
+}
+QPushButton:hover  { background: #2e2e3c; border-color: #4a4a66; }
+QPushButton:pressed { background: #1c1c26; }
+QPushButton:disabled { color: #55556a; background: #1b1b24; }
+QPushButton#primary {
+    background: #5b6cff; border: none; color: white; font-weight: 600;
+}
+QPushButton#primary:hover { background: #6f7fff; }
+QPushButton#primary:disabled { background: #2a2a3a; color: #666; }
+QPushButton#danger {
+    background: transparent; border: 1px solid #b23b3b; color: #ff6b6b;
+}
+QPushButton#danger:hover { background: #2a1414; }
+QTextEdit {
+    background: #101016;
+    border: 1px solid #2a2a36;
+    border-radius: 6px;
+    color: #8a8aa0;
+    font-family: 'Consolas', 'Menlo', monospace;
+    font-size: 12px;
+    padding: 6px;
+}
+QLabel#big {
+    font-size: 15px; font-weight: 600; color: #e6e6ea;
+}
+QLabel#chip {
+    background: #1e1e28; border-radius: 6px; padding: 8px 12px;
+    color: #c0c0d0; font-weight: 600;
+}
+QLabel#dot { font-size: 16px; }
+"""
+
+
+def group(title):
+    gb = QGroupBox(title)
+    return gb
+
+
+class AppRobot(QMainWindow):
+
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Dance Battle - Robot")
+        self.setMinimumSize(560, 760)
+
+        self.signals = Signals()
+        self.robot   = RobotController(self.signals)
+
+
+        self.signals.log.connect(self._log)
+        self.signals.status.connect(self._on_status)
+        self.signals.battery.connect(lambda v: self.battery_chip.setText(f"Battery  {v}"))
+        self.signals.color.connect(lambda v: self.color_chip.setText(f"Color  {v}"))
+        self.signals.score.connect(lambda v: self.score_chip.setText(f"Score  {v}"))
+
+        self._build()
+        self.setStyleSheet(STYLE)
+
+    #layout
+    def _build(self):
+        central = QWidget()
+        self.setCentralWidget(central)
+        root = QVBoxLayout(central)
+        root.setContentsMargins(18, 16, 18, 16)
+        root.setSpacing(12)
+
+        # header row: title + connection dot
+        header = QHBoxLayout()
+        title = QLabel("Dance Battle")
+        title.setObjectName("big")
+        self.conn_dot = QLabel("●")
+        self.conn_dot.setObjectName("dot")
+        self.conn_dot.setStyleSheet("color: #555;")
+        header.addWidget(title)
+        header.addStretch()
+        header.addWidget(QLabel("robot"))
+        header.addWidget(self.conn_dot)
+        root.addLayout(header)
+
+        # live status chips
+        chips = QHBoxLayout()
+        chips.setSpacing(8)
+        self.battery_chip = QLabel("Battery  --")
+        self.color_chip   = QLabel("Color  --")
+        self.score_chip   = QLabel("Score  --")
+        for c in (self.battery_chip, self.color_chip, self.score_chip):
+            c.setObjectName("chip")
+            chips.addWidget(c)
+        root.addLayout(chips)
+
+        # ── robot connection ──────────────────────────────────
+        robot_gb = group("Robot")
+        rl = QGridLayout()
+        rl.addWidget(QLabel("IP address"), 0, 0)
+        self.robot_ip = QLineEdit("")
+        rl.addWidget(self.robot_ip, 0, 1, 1, 2)
+
+        self.connect_btn = QPushButton("Connect")
+        self.connect_btn.setObjectName("primary")
+        self.connect_btn.clicked.connect(self._connect)
+        rl.addWidget(self.connect_btn, 1, 1)
+
+        self.disconnect_btn = QPushButton("Disconnect")
+        self.disconnect_btn.clicked.connect(self._disconnect)
+        self.disconnect_btn.setEnabled(False)
+        rl.addWidget(self.disconnect_btn, 1, 2)
+
+        battery_btn = QPushButton("Read battery")
+        battery_btn.clicked.connect(lambda: self._run(self.robot.read_battery))
+        rl.addWidget(battery_btn, 2, 1)
+
+        color_btn = QPushButton("Read color")
+        color_btn.clicked.connect(lambda: self._run(self.robot.read_color))
+        rl.addWidget(color_btn, 2, 2)
+
+        robot_gb.setLayout(rl)
+        root.addWidget(robot_gb)
+
+
+
+
+        # test mvt manuel
+        manual_gb = group("Manual test")
+        ml = QHBoxLayout()
+        for label, fn in [
+            ("Forward",  lambda: self._run(self.robot.move, "U", 2)),
+            ("Back",     lambda: self._run(self.robot.move, "B", 2)),
+            ("Left",     lambda: self._run(self.robot.move, "L", 2)),
+            ("Right",    lambda: self._run(self.robot.move, "R", 2)),
+            ("Dance",    lambda: self._run(self.robot.dance)),
+        ]:
+            b = QPushButton(label)
+            b.clicked.connect(fn)
+            ml.addWidget(b)
+        manual_gb.setLayout(ml)
+        root.addWidget(manual_gb)
+
+        #log
+        self.log_box = QTextEdit()
+        self.log_box.setReadOnly(True)
+        self.log_box.setFixedHeight(120)
+        root.addWidget(self.log_box)
+
+    # helpers
+    def _run(self, fn, *args):
+        threading.Thread(target=fn, args=args, daemon=True).start()
+
+    def _log(self, msg):
+        self.log_box.append(msg)
+
+    def _on_status(self, status):
+        connected = (status == "connected")
+        self.conn_dot.setStyleSheet(
+            "color: #4ade80;" if connected else "color: #555;")
+        self.connect_btn.setEnabled(not connected)
+        self.disconnect_btn.setEnabled(connected)
+
+    def _connect(self):
+        self._run(self.robot.connect, self.robot_ip.text().strip())
+
+    def _disconnect(self):
+        self.runner.stop()
+        self._run(self.robot.disconnect)
+
+    def _check_server(self):
+        self.server.set_server(self.server_url.text().strip())
+        self._run(self.server.check_server)
+
+
+        def run():
+
+            self.start_btn.setEnabled(False)
+            self.stop_btn.setEnabled(True)
+            self.start_btn.setEnabled(True)
+            self.stop_btn.setEnabled(False)
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def _stop(self):
+        self.runner.stop()
+        self.stop_btn.setEnabled(False)
+        self.start_btn.setEnabled(True)
