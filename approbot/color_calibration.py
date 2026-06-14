@@ -1,5 +1,4 @@
 
-
 import json
 import sys
 
@@ -7,7 +6,7 @@ from config import CALIBRATION_FILE, STANDARD_COLORS
 
 
 def hex_to_rgb(hex_color):
- 
+    """Turn '#1a2b3c' (or '1a2b3c') into (26, 43, 60)."""
     hx = str(hex_color).strip().lstrip("#")
     if len(hx) < 6:
         hx = hx.zfill(6)
@@ -18,8 +17,11 @@ def hex_to_rgb(hex_color):
 
 
 def read_sensor_hex(marty, side):
-    
-    
+    """
+    Try a few add-on name formats because different firmware
+    versions name the color sensor differently.
+    Returns a hex string or None.
+    """
     for name in [side, "LeftColorSensor", "RightColorSensor", "left", "right"]:
         try:
             hex_color = marty.get_color_sensor_hex(name)
@@ -31,7 +33,10 @@ def read_sensor_hex(marty, side):
 
 
 def sample_color(marty, side, samples=5):
-    
+    """
+    Take several readings and average them, so one bad reading
+    doesn't ruin the calibration.
+    """
     reds, greens, blues = [], [], []
     for _ in range(samples):
         hex_color = read_sensor_hex(marty, side)
@@ -57,15 +62,14 @@ def main():
     print("  MARTY COLOR CALIBRATION")
     print("=" * 50)
 
-    ip = input("\nEnter Marty's IP address : ").strip()
+    ip = input("\nEnter Marty's IP address [192.168.0.53]: ").strip()
     if not ip:
-        ip = "192.168.0.1"
+        ip = "192.168.0.53"
 
     side = input("Which sensor side? (left/right) [left]: ").strip()
     if not side:
         side = "left"
 
-    # connect to the robot
     try:
         from martypy import Marty
         marty = Marty("wifi", ip)
@@ -90,7 +94,6 @@ def main():
         else:
             print(f"     WARNING: no reading for {name}, skipping\n")
 
-    # save to JSON
     with open(CALIBRATION_FILE, "w") as f:
         json.dump(calibration, f, indent=2)
 

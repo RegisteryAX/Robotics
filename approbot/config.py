@@ -15,11 +15,11 @@ STANDARD_COLORS = {
 
 
 EXPRESSIONS = {
-    "XNT": ("normal",  None),       # neutral  - eyes off
-    "XSD": ("normal",  "#0000ff"),  # sad      - eyes blue
-    "XNG": ("angry",   "#ff0000"),  # angry    - eyes red
-    "XHP": ("excited", "#00ff00"),  # happy    - eyes green
-    "XDN": ("excited", "rainbow"),  # playful  - eyes rainbow
+    "XNT": ("normal",  None),
+    "XSD": ("normal",  "#0000ff"),
+    "XNG": ("angry",   "#ff0000"),
+    "XHP": ("excited", "#00ff00"),
+    "XDN": ("excited", "rainbow"),
 }
 
 

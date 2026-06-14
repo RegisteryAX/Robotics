@@ -1,5 +1,4 @@
 
-
 import threading
 
 from PyQt5.QtWidgets import (
@@ -10,7 +9,9 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import Qt, pyqtSignal, QObject
 
+from dance_parser import parse_dance_file
 from robot_controller import RobotController
+from choreography import ChoreographyRunner
 
 
 class Signals(QObject):
@@ -103,6 +104,7 @@ class AppRobot(QMainWindow):
 
         self.signals = Signals()
         self.robot   = RobotController(self.signals)
+        self.runner  = ChoreographyRunner(self.robot, self.server, self.signals)
 
         self.signals.log.connect(self._log)
         self.signals.status.connect(self._on_status)
@@ -132,7 +134,6 @@ class AppRobot(QMainWindow):
         header.addWidget(self.conn_dot)
         root.addLayout(header)
 
-        # live status chips
         chips = QHBoxLayout()
         chips.setSpacing(8)
         self.battery_chip = QLabel("Battery  --")
@@ -143,11 +144,10 @@ class AppRobot(QMainWindow):
             chips.addWidget(c)
         root.addLayout(chips)
 
-        # ── robot connection ──────────────────────────────────
         robot_gb = group("Robot")
         rl = QGridLayout()
         rl.addWidget(QLabel("IP address"), 0, 0)
-        self.robot_ip = QLineEdit("")
+        self.robot_ip = QLineEdit("192.168.0.53")
         rl.addWidget(self.robot_ip, 0, 1, 1, 2)
 
         self.connect_btn = QPushButton("Connect")
@@ -171,9 +171,39 @@ class AppRobot(QMainWindow):
         robot_gb.setLayout(rl)
         root.addWidget(robot_gb)
 
-        
+        dance_gb = group("Choreography")
+        dl = QVBoxLayout()
 
-        #manual test 
+        file_row = QHBoxLayout()
+        self.dance_label = QLabel("No file loaded")
+        load_btn = QPushButton("Load .dance")
+        load_btn.clicked.connect(self._load_dance)
+        file_row.addWidget(self.dance_label)
+        file_row.addStretch()
+        file_row.addWidget(load_btn)
+        dl.addLayout(file_row)
+
+        self.dance_preview = QTextEdit()
+        self.dance_preview.setReadOnly(True)
+        self.dance_preview.setFixedHeight(70)
+        dl.addWidget(self.dance_preview)
+
+        run_row = QHBoxLayout()
+        self.start_btn = QPushButton("Start choreography")
+        self.start_btn.setObjectName("primary")
+        self.start_btn.clicked.connect(self._start)
+        self.start_btn.setEnabled(False)
+        self.stop_btn = QPushButton("Stop")
+        self.stop_btn.setObjectName("danger")
+        self.stop_btn.clicked.connect(self._stop)
+        self.stop_btn.setEnabled(False)
+        run_row.addWidget(self.start_btn)
+        run_row.addWidget(self.stop_btn)
+        dl.addLayout(run_row)
+
+        dance_gb.setLayout(dl)
+        root.addWidget(dance_gb)
+
         manual_gb = group("Manual test")
         ml = QHBoxLayout()
         for label, fn in [
@@ -189,13 +219,11 @@ class AppRobot(QMainWindow):
         manual_gb.setLayout(ml)
         root.addWidget(manual_gb)
 
-        #log 
         self.log_box = QTextEdit()
         self.log_box.setReadOnly(True)
         self.log_box.setFixedHeight(120)
         root.addWidget(self.log_box)
 
-    #helpers
     def _run(self, fn, *args):
         threading.Thread(target=fn, args=args, daemon=True).start()
 
@@ -216,12 +244,29 @@ class AppRobot(QMainWindow):
         self.runner.stop()
         self._run(self.robot.disconnect)
 
-
     def _register(self):
         self.server.set_server(self.server_url.text().strip())
         self._run(self.server.register)
 
-  
+    def _load_dance(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Open .dance file", "", "Dance files (*.dance);;All files (*)")
+        if not path:
+            return
+        try:
+            moves, actions = parse_dance_file(path)
+            self.runner.load(moves, actions)
+
+            preview = "Moves: " + "  ".join(f"{c}{d}" for c, d in moves) + "\n"
+            for color, (arm, exp) in actions.items():
+                preview += f"{color}: {arm or '(no arms)'}  {exp}\n"
+            self.dance_preview.setText(preview)
+
+            self.dance_label.setText(path.split("/")[-1])
+            self.start_btn.setEnabled(True)
+            self._log(f"Loaded {len(moves)} moves, {len(actions)} color rules")
+        except Exception as e:
+            self._log(f"Load error: {e}")
 
     def _start(self):
         if not self.runner.moves:

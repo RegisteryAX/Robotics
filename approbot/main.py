@@ -1,5 +1,5 @@
 
-#main entery point pour le projet
+
 import sys
 from PyQt5.QtWidgets import QApplication
 
