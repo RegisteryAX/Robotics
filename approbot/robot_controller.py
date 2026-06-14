@@ -1,4 +1,3 @@
-# approbot/robot_controller.py
 
 
 import time
@@ -14,6 +13,14 @@ class RobotController:
         self.signals = signals
         self.matcher = ColorMatcher()
 
+        # load color calibration if available
+        if self.matcher.load():
+            self.signals.log.emit("Color calibration loaded")
+        else:
+            self.signals.log.emit(
+                "No calibration found - run color_calibration.py first!")
+
+    #connection 
     def connect(self, ip):
         try:
             from martypy import Marty
@@ -37,7 +44,7 @@ class RobotController:
     def is_connected(self):
         return self.marty is not None
 
-
+    # sensors 
     def read_battery(self):
         if not self.marty:
             self.signals.log.emit("Not connected")
@@ -59,37 +66,55 @@ class RobotController:
                 continue
         return None
 
+    def read_color(self, side="left"):
+        if not self.marty:
+            return "N"
+        try:
+            hex_color = self._read_sensor_hex(side)
+            if not hex_color:
+                self.signals.color.emit("A")   # nothing read = air
+                return "A"
+
+            code = self.matcher.match(hex_color)
+            self.signals.color.emit(code)
+            self.signals.log.emit(f"Color: {hex_color} -> {code}")
+            return code
+        except Exception as e:
+            self.signals.log.emit(f"Color error: {e}")
+            return "N"
 
     #movement
     def move(self, direction, count):
+      
         if not self.marty:
             return
         try:
             if direction == "U":      # forward
-                self.marty.walk(num_steps=count, step_length=config.STEP_LENGTH,
+                self.marty.walk(num_steps=count, turn=0,
+                                step_length=config.STEP_LENGTH,
                                 move_time=config.MOVE_TIME)
             elif direction == "B":    # backward
-                self.marty.walk(num_steps=count, step_length=-config.STEP_LENGTH,
+                self.marty.walk(num_steps=count, turn=0,
+                                step_length=-config.STEP_LENGTH,
                                 move_time=config.MOVE_TIME)
-            elif direction == "L":    # left - sidestep, no turning
-                self.marty.sidestep("left", num_steps=count,
+            elif direction == "L":    # left - sidestep
+                self.marty.sidestep("left", steps=count,
                                     step_length=config.STEP_LENGTH,
                                     move_time=config.MOVE_TIME)
-            elif direction == "R":    # right - sidestep, no turning
-                self.marty.sidestep("right", num_steps=count,
+            elif direction == "R":    # right - sidestep
+                self.marty.sidestep("right", steps=count,
                                     step_length=config.STEP_LENGTH,
                                     move_time=config.MOVE_TIME)
         except Exception as e:
             self.signals.log.emit(f"Move error: {e}")
 
-    # ── arms (raise AND lower) ─────────────────────────────────
+    #arms
     def set_arms(self, arm_code):
-
+       
         if not self.marty:
             return
 
         arm_parts = [a.strip() for a in arm_code.split("+") if a.strip()]
-
 
         left_angle  = config.ARM_NEUTRAL
         right_angle = config.ARM_NEUTRAL
@@ -104,53 +129,63 @@ class RobotController:
             right_angle = config.ARM_BACK_ANGLE
 
         try:
-            #utiliser l'helper des mains si dispo
-            self.marty.arms(left_angle, right_angle, config.ARM_MOVE_TIME)
+            
+            self.marty.arms(left_angle, right_angle, config.ARM_MOVE_TIME,
+                            blocking=False)
         except Exception:
-            #sinon avec joint
             try:
                 self.marty.move_joint("LeftArm",  left_angle,  config.ARM_MOVE_TIME)
                 self.marty.move_joint("RightArm", right_angle, config.ARM_MOVE_TIME)
             except Exception as e:
                 self.signals.log.emit(f"Arm error: {e}")
 
-    #eyes expression
+    #eyes / expression 
     def set_expression(self, exp_code):
-
+      
         if not self.marty:
             return
 
         pose, led = config.EXPRESSIONS.get(exp_code, ("normal", None))
 
+ 
         try:
-            # face pose
-            self.marty.eyes(pose, move_time=400)
+            from martypy import Marty as _M
+            eyes_addon = _M.Disco.EYES
+        except Exception:
+            eyes_addon = "eyes"   # fallback to string name
 
-            # eye LED color
+        try:
+            self.marty.eyes(pose, move_time=config.EYE_MOVE_TIME, blocking=False)
+
             if led == "rainbow":
                 try:
-                    self.marty.disco_named_pattern("rainbow", add_on="eyes")
+                    self.marty.disco_named_pattern(eyes_addon, "pinwheel")
                 except Exception:
-                    self.marty.disco_color("#ffffff", add_on="eyes")
+                    self.marty.disco_color((255, 255, 255), add_on=eyes_addon)
             elif led:
-                self.marty.disco_color(led, add_on="eyes")
+                self.marty.disco_color(led, add_on=eyes_addon)
             else:
-                self.marty.disco_off(add_on="eyes")
+                self.marty.disco_off(add_on=eyes_addon)
         except Exception as e:
             self.signals.log.emit(f"Expression error: {e}")
 
     def reset(self):
-
         if not self.marty:
             return
+
         try:
-            self.set_arms("")              # both arms to n eutral
-            self.marty.eyes("normal", move_time=400)
-            self.marty.disco_off(add_on="eyes")
+            from martypy import Marty as _M
+            eyes_addon = _M.Disco.EYES
+        except Exception:
+            eyes_addon = "eyes"
+
+        try:
+            self.set_arms("")              # both arms to neutral
+            self.marty.eyes("normal", move_time=config.EYE_MOVE_TIME, blocking=False)
+            self.marty.disco_off(add_on=eyes_addon)
         except Exception as e:
             self.signals.log.emit(f"Reset error: {e}")
 
-    # ── simple manual actions ──────────────────────────────────
     def dance(self):
         if self.marty:
             try:

@@ -1,4 +1,7 @@
 
+CALIBRATION_FILE = "color_calibration.json"
+
+
 STANDARD_COLORS = {
     "N": "Black",
     "P": "Purple",
@@ -7,29 +10,32 @@ STANDARD_COLORS = {
     "C": "Sky Blue",
     "G": "Green",
     "R": "Red",
-    "A": "Air (nothing)",
+    "A": "Air (nothing)",   
 }
 
 
 EXPRESSIONS = {
-    "XNT": ("normal",  None),       #
-    "XSD": ("normal",  "#0000ff"),
-    "XNG": ("angry",   "#ff0000"),
-    "XHP": ("excited", "#00ff00"),
-    "XDN": ("excited", "rainbow"),
+    "XNT": ("normal",  None),       # neutral  - eyes off
+    "XSD": ("normal",  "#0000ff"),  # sad      - eyes blue
+    "XNG": ("angry",   "#ff0000"),  # angry    - eyes red
+    "XHP": ("excited", "#00ff00"),  # happy    - eyes green
+    "XDN": ("excited", "rainbow"),  # playful  - eyes rainbow
 }
 
 
-STEPS_PER_MOVE = 3
+EXTRA_STEPS = 0
 
 
-MOVE_TIME = 1200
+MOVE_TIME = 1000
 
 
 STEP_LENGTH = 30
 
 
+EYE_MOVE_TIME = 250
+
+
 ARM_UP_ANGLE   = 90
 ARM_BACK_ANGLE = -90
 ARM_NEUTRAL    = 0
-ARM_MOVE_TIME  = 700
+ARM_MOVE_TIME  = 500

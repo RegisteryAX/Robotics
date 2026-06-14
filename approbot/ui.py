@@ -13,8 +13,6 @@ from PyQt5.QtCore import Qt, pyqtSignal, QObject
 from robot_controller import RobotController
 
 
-
-# signaux pour les threads.
 class Signals(QObject):
     log     = pyqtSignal(str)
     status  = pyqtSignal(str)
@@ -23,7 +21,6 @@ class Signals(QObject):
     score   = pyqtSignal(str)
 
 
-#Styles un peu comme css (merci mr meunier !)
 STYLE = """
 QMainWindow, QWidget {
     background-color: #15151c;
@@ -107,7 +104,6 @@ class AppRobot(QMainWindow):
         self.signals = Signals()
         self.robot   = RobotController(self.signals)
 
-
         self.signals.log.connect(self._log)
         self.signals.status.connect(self._on_status)
         self.signals.battery.connect(lambda v: self.battery_chip.setText(f"Battery  {v}"))
@@ -117,7 +113,6 @@ class AppRobot(QMainWindow):
         self._build()
         self.setStyleSheet(STYLE)
 
-    #layout
     def _build(self):
         central = QWidget()
         self.setCentralWidget(central)
@@ -125,7 +120,6 @@ class AppRobot(QMainWindow):
         root.setContentsMargins(18, 16, 18, 16)
         root.setSpacing(12)
 
-        # header row: title + connection dot
         header = QHBoxLayout()
         title = QLabel("Dance Battle")
         title.setObjectName("big")
@@ -177,10 +171,9 @@ class AppRobot(QMainWindow):
         robot_gb.setLayout(rl)
         root.addWidget(robot_gb)
 
+        
 
-
-
-        # test mvt manuel
+        #manual test 
         manual_gb = group("Manual test")
         ml = QHBoxLayout()
         for label, fn in [
@@ -196,13 +189,13 @@ class AppRobot(QMainWindow):
         manual_gb.setLayout(ml)
         root.addWidget(manual_gb)
 
-        #log
+        #log 
         self.log_box = QTextEdit()
         self.log_box.setReadOnly(True)
         self.log_box.setFixedHeight(120)
         root.addWidget(self.log_box)
 
-    # helpers
+    #helpers
     def _run(self, fn, *args):
         threading.Thread(target=fn, args=args, daemon=True).start()
 
@@ -223,13 +216,19 @@ class AppRobot(QMainWindow):
         self.runner.stop()
         self._run(self.robot.disconnect)
 
-    def _check_server(self):
-        self.server.set_server(self.server_url.text().strip())
-        self._run(self.server.check_server)
 
+    def _register(self):
+        self.server.set_server(self.server_url.text().strip())
+        self._run(self.server.register)
+
+  
+
+    def _start(self):
+        if not self.runner.moves:
+            self._log("Load a .dance file first")
+            return
 
         def run():
-
             self.start_btn.setEnabled(False)
             self.stop_btn.setEnabled(True)
             self.start_btn.setEnabled(True)
