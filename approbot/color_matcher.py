@@ -7,7 +7,7 @@ from config import CALIBRATION_FILE
 
 
 def hex_to_rgb(hex_color):
-    
+    """Turn '#1a2b3c' into (26, 43, 60)."""
     hx = str(hex_color).strip().lstrip("#")
     if len(hx) < 6:
         hx = hx.zfill(6)
@@ -15,16 +15,12 @@ def hex_to_rgb(hex_color):
 
 
 class ColorMatcher:
-    
-    #Holds the calibrated colors and matches new readings to them.
-    
 
     def __init__(self):
-        self.calibration = {}   #rgb
+        self.calibration = {}
         self.loaded = False
 
     def load(self):
-        #Load color_calibration.json. Returns True if successful.
         if not os.path.exists(CALIBRATION_FILE):
             return False
         try:
@@ -39,10 +35,8 @@ class ColorMatcher:
             return False
 
     def match(self, hex_color):
-        #give a hex reading and use the euclidian distance to know the color
-        
         if not self.calibration:
-            return "N"   # no calibration default to black
+            return "N"
 
         r, g, b = hex_to_rgb(hex_color)
 
