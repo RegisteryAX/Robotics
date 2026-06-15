@@ -12,11 +12,12 @@ import queue
 from PyQt5.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QTextEdit, QGroupBox, QSpinBox,
-    QComboBox, QMessageBox,
+    QComboBox, QMessageBox, QFileDialog,
 )
 from PyQt5.QtCore import Qt, QTimer
 
 from .network import get_local_ip, all_local_ips
+from .battle import BattleConfig
 from .state import ServerState
 from .http_server import ServerThread
 from .style import STYLESHEET
@@ -84,6 +85,18 @@ class MainWindow(QMainWindow):
         ab.addStretch()
         vbox.addWidget(addr_group)
 
+        # ── Règles .battle ────────────────────────────────────────────────────
+        battle_group = QGroupBox("Règles (.battle)")
+        bb = QHBoxLayout(battle_group)
+        self.battle_lbl = QLabel("(aucune)")
+        self.battle_lbl.setObjectName("lbl_no_battle")
+        bb.addWidget(self.battle_lbl)
+        load_btn = QPushButton("Charger .battle")
+        load_btn.clicked.connect(self._load_battle)
+        bb.addWidget(load_btn)
+        bb.addStretch()
+        vbox.addWidget(battle_group)
+
         self.ip_combo.currentIndexChanged.connect(self._update_address_label)
         self._populate_ips()
 
@@ -119,6 +132,8 @@ class MainWindow(QMainWindow):
         elif t == "bye":
             self._log(f"[{ts}]  Robot déconnecté — {evt.get('rid')} "
                       f"(score final {evt.get('final_score')})")
+        elif t == "battle_loaded":
+            self._log(f"[{ts}]  Fichier .battle chargé — {evt.get('moves')} mouvements max")
         elif t == "reset":
             self._log(f"[{ts}]  Réinitialisation")
 
@@ -182,6 +197,23 @@ class MainWindow(QMainWindow):
     def _on_server_error(self, msg: str):
         QMessageBox.critical(self, "Erreur serveur", msg)
         self._log(f"Erreur : {msg}")
+
+    # ── Fichier .battle ───────────────────────────────────────────────────────
+
+    def _load_battle(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Charger un fichier .battle", "",
+            "Fichiers Battle (*.battle);;Tous (*)"
+        )
+        if not path:
+            return
+        try:
+            cfg = BattleConfig.from_file(path)
+            self.state.load_battle(cfg)
+            self.battle_lbl.setText(path.split("/")[-1])
+            self.battle_lbl.setObjectName("lbl_battle_ok")
+        except Exception as e:
+            QMessageBox.critical(self, "Erreur", f"Chargement impossible : {e}")
 
     # ── Fermeture ─────────────────────────────────────────────────────────────
 
