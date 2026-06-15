@@ -13,6 +13,8 @@ import threading
 from datetime import datetime
 from typing import Dict, List, Optional
 
+from .battle import BattleConfig
+
 
 class ServerState:
     """État partagé thread-safe du serveur."""
@@ -20,6 +22,7 @@ class ServerState:
     def __init__(self):
         self._lock = threading.Lock()
         self.robots: Dict[str, dict] = {}
+        self.battle: Optional[BattleConfig] = None
         self.events: queue.Queue = queue.Queue()
 
     # ── helpers internes ──────────────────────────────────────────────────────
@@ -50,9 +53,7 @@ class ServerState:
         with self._lock:
             if rid not in self.robots:
                 return None
-            # Le nombre de mouvements sera défini par le fichier .battle
-            # (ajouté dans un commit ultérieur). Pour l'instant : 10 par défaut.
-            steps = 10
+            steps = self.battle.moves if self.battle else 10
             self.robots[rid]["steps_done"] = 0
             self.robots[rid]["steps_max"] = steps
             self.robots[rid]["score"] = 0
@@ -64,9 +65,7 @@ class ServerState:
         with self._lock:
             if rid not in self.robots:
                 return None
-            # Le calcul de score réel sera ajouté avec le parsing .battle.
-            # Pour l'instant : 0 point par pas (placeholder).
-            pts = 0
+            pts = self.battle.score_step(col, arm, exp) if self.battle else 0
             self.robots[rid]["score"] += pts
             self.robots[rid]["steps_done"] += 1
             total = self.robots[rid]["score"]
@@ -95,6 +94,11 @@ class ServerState:
         """Retourne une copie de la liste des robots (thread-safe)."""
         with self._lock:
             return [dict(r) for r in self.robots.values()]
+
+    def load_battle(self, config: BattleConfig):
+        with self._lock:
+            self.battle = config
+        self._emit("battle_loaded", moves=config.moves)
 
     def reset(self):
         with self._lock:
