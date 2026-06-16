@@ -1,16 +1,7 @@
 #!/usr/bin/env python3
 """
 Parsing des fichiers .battle (règles de score de la Dance Battle).
-
-Format attendu :
-
-    MVS 10                 # nombre de mouvements max
-    [R]                    # section couleur Rouge
-    ALB+ARB = 1            # AND : les deux mouvements requis
-    ALU,ARU = -1           # OR  : au moins l'un des deux
-    XNG = 2                # SINGLE : expression seule
 """
-
 from typing import Dict, List, Optional
 
 
