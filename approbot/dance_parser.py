@@ -1,13 +1,6 @@
 
 def parse_dance_file(path):
-    """
-    Reads a .dance file and returns:
-      - moves:   list of (count, direction)  e.g. [(1, "U"), (2, "B")]
-      - actions: dict color_code -> (arm_code, expression_code)
-                 e.g. {"N": ("ARU+ALB", "XNG"), "B": ("", "XSD")}
-
-    Direction letters: U=forward, B=back, L=left, R=right
-    """
+    
     moves = []
     actions = {}
 
