@@ -1,4 +1,3 @@
-
 import config
 
 
@@ -34,32 +33,45 @@ class ChoreographyRunner:
                 self.signals.log.emit("Choreography stopped")
                 break
 
+            # pick the move (loop if needed)
             count, direction = self.moves[move_index % len(self.moves)]
             move_index += 1
 
             self.signals.log.emit(
                 f"--- Move {step + 1}/{total}: {count}{direction} ---")
 
+            # 1. read color BEFORE moving (where we are standing now)
             color = self.robot.read_color()
 
+            # 2. look up the action for this color
             arm, exp = self.actions.get(color, ("", "XNT"))
 
+            # 3. show the expression (eyes + face) and arms
             self.robot.set_expression(exp)
             self.robot.set_arms(arm)
 
+            # 4. do the movement - use the file's step count directly,
+            #    plus any EXTRA_STEPS configured (0 by default).
             steps = count + config.EXTRA_STEPS
             self.robot.move(direction, steps)
 
+            # 5. report to the server (only matters if registered)
             points = self.server.send_step(color, arm, exp)
             total_score += points
             if self.server.is_registered():
                 self.signals.score.emit(str(total_score))
 
+            # 6. reset arms/eyes to neutral before the next move
             self.robot.reset()
 
+        # final score
         if self.server.is_registered():
             self.server.get_score()
             self.signals.log.emit(f"Finished! Score: {total_score}")
+            # tell the server we are done so it stops showing us
+            # as "in choreography" and finalises our score
+            self.server.bye()
+            self.signals.log.emit("Told server we are done (bye)")
         else:
             self.signals.log.emit(
                 "Finished! (No server connected - score stays 0. "

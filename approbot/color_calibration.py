@@ -1,3 +1,19 @@
+# approbot/color_calibration.py
+# ─────────────────────────────────────────────────────────────
+# Color calibration tool.
+#
+# Run this BEFORE using the main robot app. It walks you through
+# each color: you place Marty's color sensor over a pad, press
+# Enter, and it records the hex/RGB the sensor actually sees.
+# Everything is saved to color_calibration.json.
+#
+# The main app then loads this file and matches live readings to
+# the closest calibrated color - which is far more reliable than
+# guessing fixed RGB values, because it uses YOUR pads under YOUR
+# lighting.
+#
+# Run:  python color_calibration.py
+# ─────────────────────────────────────────────────────────────
 
 import json
 import sys
@@ -70,6 +86,7 @@ def main():
     if not side:
         side = "left"
 
+    # connect to the robot
     try:
         from martypy import Marty
         marty = Marty("wifi", ip)
@@ -86,14 +103,33 @@ def main():
     print("nothing under the sensor.\n")
 
     for code, name in STANDARD_COLORS.items():
-        input(f"  → Place sensor over {name} ({code}) and press Enter...")
-        rgb = sample_color(marty, side)
-        if rgb:
-            calibration[code] = {"name": name, "rgb": list(rgb)}
-            print(f"     recorded {name}: RGB{rgb}\n")
+        # We take TWO separate readings per color (reposition the sensor
+        # between them) and average them. This makes the calibration more
+        # reliable than a single placement, because it covers small
+        # differences in angle / position over the pad.
+        readings = []
+        for n in (1, 2):
+            input(f"  → Place sensor over {name} ({code}) "
+                  f"- reading {n}/2, press Enter...")
+            rgb = sample_color(marty, side)
+            if rgb:
+                readings.append(rgb)
+                print(f"     reading {n}: RGB{rgb}")
+            else:
+                print(f"     reading {n}: no value")
+
+        if readings:
+            # average the two readings component by component
+            r = sum(c[0] for c in readings) // len(readings)
+            g = sum(c[1] for c in readings) // len(readings)
+            b = sum(c[2] for c in readings) // len(readings)
+            avg = (r, g, b)
+            calibration[code] = {"name": name, "rgb": list(avg)}
+            print(f"     recorded {name}: RGB{avg}\n")
         else:
             print(f"     WARNING: no reading for {name}, skipping\n")
 
+    # save to JSON
     with open(CALIBRATION_FILE, "w") as f:
         json.dump(calibration, f, indent=2)
 

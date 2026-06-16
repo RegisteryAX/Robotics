@@ -1,4 +1,14 @@
-
+# approbot/robot_controller.py
+# ─────────────────────────────────────────────────────────────
+# Everything that talks to the Marty robot.
+#
+# Key fixes vs the old version:
+#  - movements use sidestep (lateral) so Marty does NOT pivot/turn
+#    and therefore does not fall over
+#  - arms are explicitly raised AND lowered (they no longer stay up)
+#  - eye LEDs are set for every expression
+#  - no long blocking sleeps, so the dance is not painfully slow
+# ─────────────────────────────────────────────────────────────
 
 import time
 
@@ -13,13 +23,14 @@ class RobotController:
         self.signals = signals
         self.matcher = ColorMatcher()
 
+        # load color calibration if available
         if self.matcher.load():
             self.signals.log.emit("Color calibration loaded")
         else:
             self.signals.log.emit(
                 "No calibration found - run color_calibration.py first!")
 
-
+    # ── connection ─────────────────────────────────────────────
     def connect(self, ip):
         try:
             from martypy import Marty
@@ -43,7 +54,7 @@ class RobotController:
     def is_connected(self):
         return self.marty is not None
 
-
+    # ── sensors ────────────────────────────────────────────────
     def read_battery(self):
         if not self.marty:
             self.signals.log.emit("Not connected")
@@ -75,7 +86,7 @@ class RobotController:
         try:
             hex_color = self._read_sensor_hex(side)
             if not hex_color:
-                self.signals.color.emit("A")
+                self.signals.color.emit("A")   # nothing read = air
                 return "A"
 
             code = self.matcher.match(hex_color)
@@ -86,7 +97,7 @@ class RobotController:
             self.signals.log.emit(f"Color error: {e}")
             return "N"
 
-
+    # ── movement (no pivoting!) ────────────────────────────────
     def move(self, direction, count):
         """
         Move the robot 'count' steps in 'direction'.
@@ -98,26 +109,26 @@ class RobotController:
         if not self.marty:
             return
         try:
-            if direction == "U":
+            if direction == "U":      # forward
                 self.marty.walk(num_steps=count, turn=0,
                                 step_length=config.STEP_LENGTH,
                                 move_time=config.MOVE_TIME)
-            elif direction == "B":
+            elif direction == "B":    # backward
                 self.marty.walk(num_steps=count, turn=0,
                                 step_length=-config.STEP_LENGTH,
                                 move_time=config.MOVE_TIME)
-            elif direction == "L":
+            elif direction == "L":    # left - sidestep, no turning
                 self.marty.sidestep("left", steps=count,
                                     step_length=config.STEP_LENGTH,
                                     move_time=config.MOVE_TIME)
-            elif direction == "R":
+            elif direction == "R":    # right - sidestep, no turning
                 self.marty.sidestep("right", steps=count,
                                     step_length=config.STEP_LENGTH,
                                     move_time=config.MOVE_TIME)
         except Exception as e:
             self.signals.log.emit(f"Move error: {e}")
 
-
+    # ── arms (raise AND lower) ─────────────────────────────────
     def set_arms(self, arm_code):
         """
         Apply arm positions based on the arm code (e.g. "ALU+ARU").
@@ -130,6 +141,7 @@ class RobotController:
 
         arm_parts = [a.strip() for a in arm_code.split("+") if a.strip()]
 
+        # decide target angle for each arm based on the code
         left_angle  = config.ARM_NEUTRAL
         right_angle = config.ARM_NEUTRAL
 
@@ -143,15 +155,18 @@ class RobotController:
             right_angle = config.ARM_BACK_ANGLE
 
         try:
+            # martypy has a direct arms() helper - use it if available
             self.marty.arms(left_angle, right_angle, config.ARM_MOVE_TIME,
                             blocking=False)
         except Exception:
+            # fallback to move_joint by name if arms() not available
             try:
                 self.marty.move_joint("LeftArm",  left_angle,  config.ARM_MOVE_TIME)
                 self.marty.move_joint("RightArm", right_angle, config.ARM_MOVE_TIME)
             except Exception as e:
                 self.signals.log.emit(f"Arm error: {e}")
 
+    # ── eyes / expression ──────────────────────────────────────
     def set_expression(self, exp_code):
         """
         Set the face pose AND the eye LED color for an expression.
@@ -165,17 +180,21 @@ class RobotController:
 
         pose, led = config.EXPRESSIONS.get(exp_code, ("normal", None))
 
+        # import the enum for the eyes LED add-on
         try:
             from martypy import Marty as _M
             eyes_addon = _M.Disco.EYES
         except Exception:
-            eyes_addon = "eyes"
+            eyes_addon = "eyes"   # fallback to string name
 
         try:
+            # face pose - non-blocking and fast
             self.marty.eyes(pose, move_time=config.EYE_MOVE_TIME, blocking=False)
 
+            # eye LED color
             if led == "rainbow":
                 try:
+                    # signature is disco_named_pattern(add_on, pattern)
                     self.marty.disco_named_pattern(eyes_addon, "pinwheel")
                 except Exception:
                     self.marty.disco_color((255, 255, 255), add_on=eyes_addon)
@@ -198,12 +217,13 @@ class RobotController:
             eyes_addon = "eyes"
 
         try:
-            self.set_arms("")
+            self.set_arms("")              # both arms to neutral
             self.marty.eyes("normal", move_time=config.EYE_MOVE_TIME, blocking=False)
             self.marty.disco_off(add_on=eyes_addon)
         except Exception as e:
             self.signals.log.emit(f"Reset error: {e}")
 
+    # ── simple manual actions ──────────────────────────────────
     def dance(self):
         if self.marty:
             try:

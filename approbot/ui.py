@@ -1,3 +1,8 @@
+# approbot/ui.py
+# ─────────────────────────────────────────────────────────────
+# The PyQt5 interface for the robot app.
+# Kept visual styling in one STYLE string so it's easy to tweak.
+# ─────────────────────────────────────────────────────────────
 
 import threading
 
@@ -11,9 +16,11 @@ from PyQt5.QtCore import Qt, pyqtSignal, QObject
 
 from dance_parser import parse_dance_file
 from robot_controller import RobotController
+from server_client import ServerClient
 from choreography import ChoreographyRunner
 
 
+# ── all signals that background threads use to update the UI ───
 class Signals(QObject):
     log     = pyqtSignal(str)
     status  = pyqtSignal(str)
@@ -22,6 +29,7 @@ class Signals(QObject):
     score   = pyqtSignal(str)
 
 
+# ── the look of the app, all in one place ──────────────────────
 STYLE = """
 QMainWindow, QWidget {
     background-color: #15151c;
@@ -104,6 +112,7 @@ class AppRobot(QMainWindow):
 
         self.signals = Signals()
         self.robot   = RobotController(self.signals)
+        self.server  = ServerClient(self.signals)
         self.runner  = ChoreographyRunner(self.robot, self.server, self.signals)
 
         self.signals.log.connect(self._log)
@@ -115,6 +124,7 @@ class AppRobot(QMainWindow):
         self._build()
         self.setStyleSheet(STYLE)
 
+    # ── layout ────────────────────────────────────────────────
     def _build(self):
         central = QWidget()
         self.setCentralWidget(central)
@@ -122,6 +132,7 @@ class AppRobot(QMainWindow):
         root.setContentsMargins(18, 16, 18, 16)
         root.setSpacing(12)
 
+        # header row: title + connection dot
         header = QHBoxLayout()
         title = QLabel("Dance Battle")
         title.setObjectName("big")
@@ -134,6 +145,7 @@ class AppRobot(QMainWindow):
         header.addWidget(self.conn_dot)
         root.addLayout(header)
 
+        # live status chips
         chips = QHBoxLayout()
         chips.setSpacing(8)
         self.battery_chip = QLabel("Battery  --")
@@ -144,6 +156,7 @@ class AppRobot(QMainWindow):
             chips.addWidget(c)
         root.addLayout(chips)
 
+        # ── robot connection ──────────────────────────────────
         robot_gb = group("Robot")
         rl = QGridLayout()
         rl.addWidget(QLabel("IP address"), 0, 0)
@@ -171,6 +184,25 @@ class AppRobot(QMainWindow):
         robot_gb.setLayout(rl)
         root.addWidget(robot_gb)
 
+        # ── judge server ──────────────────────────────────────
+        server_gb = group("Judge server  (needed for scoring)")
+        sl = QGridLayout()
+        sl.addWidget(QLabel("Server URL"), 0, 0)
+        self.server_url = QLineEdit("http://192.168.0.100:8000")
+        sl.addWidget(self.server_url, 0, 1, 1, 2)
+
+        check_btn = QPushButton("Check server")
+        check_btn.clicked.connect(self._check_server)
+        sl.addWidget(check_btn, 1, 1)
+
+        register_btn = QPushButton("Register robot")
+        register_btn.clicked.connect(self._register)
+        sl.addWidget(register_btn, 1, 2)
+
+        server_gb.setLayout(sl)
+        root.addWidget(server_gb)
+
+        # ── dance file ────────────────────────────────────────
         dance_gb = group("Choreography")
         dl = QVBoxLayout()
 
@@ -204,6 +236,7 @@ class AppRobot(QMainWindow):
         dance_gb.setLayout(dl)
         root.addWidget(dance_gb)
 
+        # ── manual test ───────────────────────────────────────
         manual_gb = group("Manual test")
         ml = QHBoxLayout()
         for label, fn in [
@@ -219,11 +252,13 @@ class AppRobot(QMainWindow):
         manual_gb.setLayout(ml)
         root.addWidget(manual_gb)
 
+        # ── log ───────────────────────────────────────────────
         self.log_box = QTextEdit()
         self.log_box.setReadOnly(True)
         self.log_box.setFixedHeight(120)
         root.addWidget(self.log_box)
 
+    # ── helpers ───────────────────────────────────────────────
     def _run(self, fn, *args):
         threading.Thread(target=fn, args=args, daemon=True).start()
 
@@ -243,6 +278,10 @@ class AppRobot(QMainWindow):
     def _disconnect(self):
         self.runner.stop()
         self._run(self.robot.disconnect)
+
+    def _check_server(self):
+        self.server.set_server(self.server_url.text().strip())
+        self._run(self.server.check_server)
 
     def _register(self):
         self.server.set_server(self.server_url.text().strip())
@@ -274,8 +313,13 @@ class AppRobot(QMainWindow):
             return
 
         def run():
+            max_moves = self.server.start_choreo()
+            if max_moves == 0:
+                max_moves = len(self.runner.moves)
+                self._log("No server move count - using file length")
             self.start_btn.setEnabled(False)
             self.stop_btn.setEnabled(True)
+            self.runner.run(max_moves)
             self.start_btn.setEnabled(True)
             self.stop_btn.setEnabled(False)
 

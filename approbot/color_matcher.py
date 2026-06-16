@@ -15,12 +15,16 @@ def hex_to_rgb(hex_color):
 
 
 class ColorMatcher:
+    
+    #Holds the calibrated colors and matches new readings to them.
+    
 
     def __init__(self):
-        self.calibration = {}
+        self.calibration = {}   #rgb
         self.loaded = False
 
     def load(self):
+        #Load color_calibration.json. Returns True if successful.
         if not os.path.exists(CALIBRATION_FILE):
             return False
         try:
@@ -35,8 +39,10 @@ class ColorMatcher:
             return False
 
     def match(self, hex_color):
+        #give a hex reading and use the euclidian distance to know the color
+        
         if not self.calibration:
-            return "N"
+            return "N"   # no calibration default to black
 
         r, g, b = hex_to_rgb(hex_color)
 

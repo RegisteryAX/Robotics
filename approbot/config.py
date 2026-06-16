@@ -1,4 +1,3 @@
-
 CALIBRATION_FILE = "color_calibration.json"
 
 
@@ -15,21 +14,21 @@ STANDARD_COLORS = {
 
 
 EXPRESSIONS = {
-    "XNT": ("normal",  None),
-    "XSD": ("normal",  "#0000ff"),
-    "XNG": ("angry",   "#ff0000"),
-    "XHP": ("excited", "#00ff00"),
-    "XDN": ("excited", "rainbow"),
+    "XNT": ("normal",  None),       # neutral  - eyes off
+    "XSD": ("normal",  "#0000ff"),  # sad      - eyes blue
+    "XNG": ("angry",   "#ff0000"),  # angry    - eyes red
+    "XHP": ("excited", "#00ff00"),  # happy    - eyes green
+    "XDN": ("excited", "rainbow"),  # playful  - eyes rainbow
 }
 
 
-EXTRA_STEPS = 0
+EXTRA_STEPS = 1
 
 
-MOVE_TIME = 1000
+MOVE_TIME = 1600
 
 
-STEP_LENGTH = 30
+STEP_LENGTH = 20
 
 
 EYE_MOVE_TIME = 250
